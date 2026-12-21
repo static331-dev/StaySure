@@ -71,8 +71,8 @@ export default function Navbar({ user, viewMode, onChangeViewMode, onLogout }) {
               </>
             )}
 
-            {/* Mode switch — only show for ADMIN or on detail pages for anyone */}
-            {(user && user.role === 'ADMIN') && (
+            {/* Mode switch: for admins, and for anyone already in developer mode */}
+            {(viewMode === 'developer' || user?.role === 'ADMIN') && (
               <div className="mode-switch" role="group" aria-label="Interface Mode">
                 <button
                   type="button"
