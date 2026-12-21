@@ -205,23 +205,23 @@ async function processPhotoUpload({
     }
     seenInSubmission.add(item.sha256);
 
-    const otherExact = await prisma.photo.findFirst({
-      where: {
-        sha256: item.sha256,
-        propertyId: { not: prop.id },
-      },
+    // Includes this property's own photos: a fresh capture never repeats old bytes.
+    const exactCopy = await prisma.photo.findFirst({
+      where: { sha256: item.sha256 },
       select: { id: true },
     });
-    if (otherExact) {
+    if (exactCopy) {
       throw new VerificationError(
-        `Exact duplicate photo detected from another property for view '${item.viewLabel}'.`,
+        `This exact photo was already uploaded (view '${item.viewLabel}'). Please take a new one.`,
         400
       );
     }
   }
 
-  // (f) pHash similarity check against all previously stored photos
+  // (f) pHash similarity check against OTHER properties' photos.
+  // Re-shooting your own room is expected, so it must not be flagged.
   const existingPhotos = await prisma.photo.findMany({
+    where: { propertyId: { not: prop.id } },
     select: { id: true, phash: true },
   });
   let similarFlag = false;
@@ -267,10 +267,14 @@ async function processPhotoUpload({
     : PROCESSING_STATE.APPROVED;
 
   let submission = await prisma.$transaction(async (tx) => {
-    await tx.captureSession.update({
-      where: { id: session.id },
+    // Claim the session only if still unused, so parallel uploads can't both succeed.
+    const claim = await tx.captureSession.updateMany({
+      where: { id: session.id, used: false },
       data: { used: true },
     });
+    if (claim.count !== 1) {
+      throw new VerificationError('Capture session has already been used.', 400);
+    }
 
     const created = await tx.submission.create({
       data: {
@@ -293,6 +297,9 @@ async function processPhotoUpload({
     }
 
     return created;
+  }).catch((err) => {
+    fs.rmSync(submissionDir, { recursive: true, force: true });
+    throw err;
   });
 
   if (submission.processingState === PROCESSING_STATE.APPROVED && chain.isConfigured()) {

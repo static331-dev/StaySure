@@ -501,6 +501,65 @@ describe('StaySure Backend Suite', () => {
     assert.equal(approveRes.body.property.status, 'VERIFIED');
   });
 
+  async function setupProperty(token) {
+    const res = await request(app)
+      .post('/api/properties')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Renewal Home', address: '9 Renewal Rd', latitude: 37.7749, longitude: -122.4194, price: 100 });
+    return res.body.id;
+  }
+
+  async function startSession(propId, token) {
+    const res = await request(app)
+      .post(`/api/properties/${propId}/capture-session`)
+      .set('Authorization', `Bearer ${token}`);
+    return res.body;
+  }
+
+  function upload(propId, token, session, [living, bed, bath]) {
+    return request(app)
+      .post(`/api/properties/${propId}/upload-photo`)
+      .set('Authorization', `Bearer ${token}`)
+      .field('session_id', session.id)
+      .field('nonce', session.nonce)
+      .field('latitude', '37.7749')
+      .field('longitude', '-122.4194')
+      .attach('living_room', living, 'living.jpg')
+      .attach('bedroom', bed, 'bed.jpg')
+      .attach('bathroom', bath, 'bath.jpg');
+  }
+
+  it('lets a host re-shoot the same rooms but rejects re-sending old files', async () => {
+    const { hostToken } = await seedUsers();
+    const propId = await setupProperty(hostToken);
+    const first = await Promise.all([301, 302, 303].map((n) => makeImage(n)));
+    await upload(propId, hostToken, await startSession(propId, hostToken), first);
+
+    // Same scenes, different bytes, like a new photo of an unchanged room
+    const reshoot = await Promise.all(first.map((img) => sharp(img).jpeg({ quality: 80 }).toBuffer()));
+    const renewed = await upload(propId, hostToken, await startSession(propId, hostToken), reshoot);
+    assert.equal(renewed.status, 201);
+    assert.equal(renewed.body.similarFlag, false);
+    assert.equal(renewed.body.propertyStatus, 'VERIFIED');
+
+    const replayed = await upload(propId, hostToken, await startSession(propId, hostToken), first);
+    assert.equal(replayed.status, 400);
+  });
+
+  it('accepts only one of two simultaneous uploads on one session', async () => {
+    const { hostToken } = await seedUsers();
+    const propId = await setupProperty(hostToken);
+    const images = await Promise.all([401, 402, 403].map((n) => makeImage(n)));
+    const session = await startSession(propId, hostToken);
+
+    const results = await Promise.all([
+      upload(propId, hostToken, session, images),
+      upload(propId, hostToken, session, images),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [201, 400]);
+    assert.equal(await prisma.submission.count({ where: { propertyId: propId } }), 1);
+  });
+
   it('handles failed chain writes idempotently and never duplicates VerificationRecords', async () => {
     const { hostToken, adminToken } = await seedUsers();
 
