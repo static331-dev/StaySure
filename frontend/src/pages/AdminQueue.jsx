@@ -3,7 +3,14 @@ import { Link } from 'react-router-dom';
 import { apiRequest, fetchAuthorizedBlobUrl } from '../api/client';
 import StatusBadge from '../components/StatusBadge';
 
-function AdminPhotoThumb({ submissionId, viewLabel }) {
+// Reads "bedroom similar to photo <id> (d=3)" entries from the review notes
+function findMatches(notes) {
+  return [...String(notes || '').matchAll(/(\w+) similar to photo ([\w-]+) \(d=(\d+)\)/g)].map(
+    ([, viewLabel, photoId, distance]) => ({ viewLabel, photoId, distance })
+  );
+}
+
+function AdminPhotoThumb({ submissionId, viewLabel, large = false }) {
   const [url, setUrl] = useState('');
 
   useEffect(() => {
@@ -27,8 +34,8 @@ function AdminPhotoThumb({ submissionId, viewLabel }) {
       src={url}
       alt={viewLabel}
       style={{
-        width: 72,
-        height: 54,
+        width: large ? 220 : 72,
+        height: large ? 165 : 54,
         objectFit: 'cover',
         borderRadius: 8,
         border: '1px solid var(--border)',
@@ -183,6 +190,39 @@ export default function AdminQueue({ user, viewMode = 'traveler' }) {
                     </td>
                     <td>
                       {sub.similarFlag ? 'Similar Photo Flag' : 'Unique (Passed)'}
+                      {sub.processingState === 'PENDING_REVIEW' &&
+                        findMatches(sub.failureReason).map((m) => {
+                          const other = submissions.find((s) =>
+                            s.photos?.some((ph) => ph.id === m.photoId)
+                          );
+                          const otherPhoto = other?.photos.find((ph) => ph.id === m.photoId);
+                          if (!other) return null;
+                          return (
+                            <div key={m.viewLabel} style={{ marginTop: 8 }}>
+                              <div className="flex-gap">
+                                <figure style={{ margin: 0 }}>
+                                  <AdminPhotoThumb
+                                    submissionId={sub.id}
+                                    viewLabel={m.viewLabel}
+                                    large
+                                  />
+                                  <figcaption>New: {sub.property?.name}</figcaption>
+                                </figure>
+                                <figure style={{ margin: 0 }}>
+                                  <AdminPhotoThumb
+                                    submissionId={other.id}
+                                    viewLabel={otherPhoto.viewLabel}
+                                    large
+                                  />
+                                  <figcaption>Existing: {other.property?.name}</figcaption>
+                                </figure>
+                              </div>
+                              <div className="muted">
+                                Difference: {m.distance} of 64 bits (lower is more alike)
+                              </div>
+                            </div>
+                          );
+                        })}
                       {sub.failureReason && (
                         <div className="muted" style={{ marginTop: 4 }}>
                           {sub.failureReason}
