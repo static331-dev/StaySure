@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 
 export default function Register({ onAuthSuccess }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [form, setForm] = useState({
     username: '',
     email: '',
     password: '',
-    role: 'GUEST',
+    role: params.get('role') === 'HOST' ? 'HOST' : 'GUEST',
     walletAddress: '',
   });
   const [error, setError] = useState('');

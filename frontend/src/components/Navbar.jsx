@@ -30,8 +30,8 @@ export default function Navbar({ user, viewMode, onChangeViewMode, onLogout }) {
           </Link>
 
           <div className="navbar-links">
-            {/* Unauthenticated & GUEST: Explore */}
-            {(!user || user.role === 'GUEST') && (
+            {/* Everyone except admins can browse listings */}
+            {(!user || user.role === 'GUEST' || user.role === 'HOST') && (
               <Link to="/" className={isActive('/')}>
                 Explore
               </Link>
@@ -106,6 +106,9 @@ export default function Navbar({ user, viewMode, onChangeViewMode, onLogout }) {
               </>
             ) : (
               <>
+                <Link to="/register?role=HOST" className="nav-link">
+                  Become a host
+                </Link>
                 <Link to="/login" className={isActive('/login')}>
                   Log in
                 </Link>
