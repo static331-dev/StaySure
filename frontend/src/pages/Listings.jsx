@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import StatusBadge from '../components/StatusBadge';
 
-export default function Listings({ viewMode = 'traveler' }) {
+export default function Listings({ viewMode = 'traveler', user = null }) {
   const [properties, setProperties] = useState([]);
   const [query, setQuery] = useState('');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -73,6 +73,43 @@ export default function Listings({ viewMode = 'traveler' }) {
           </div>
         </div>
       </section>
+
+      {!user && (
+        <section className="grid-2" style={{ marginBottom: 24 }}>
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>I'm a traveler</h3>
+            <p className="muted">
+              Browse stays whose photos were captured live, check any listing&apos;s seal in one
+              click, and book with confidence.
+            </p>
+            <div className="flex-gap">
+              <a href="#listings" className="btn btn-secondary btn-sm">
+                Browse stays
+              </a>
+              <Link to="/register" className="btn btn-sm">
+                Sign up as a traveler
+              </Link>
+            </div>
+          </div>
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>I'm a host</h3>
+            <p className="muted">
+              List your property, capture live room photos with your phone or laptop, and earn a
+              verified badge that renews every 30 days.
+            </p>
+            <div className="flex-gap">
+              <Link to="/register?role=HOST" className="btn btn-sm">
+                Become a host
+              </Link>
+              <Link to="/login" className="btn btn-secondary btn-sm">
+                Log in
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div id="listings" />
 
       <form onSubmit={handleSearch} className="search-bar-card">
         <input

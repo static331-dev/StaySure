@@ -49,7 +49,7 @@ export default function App() {
       <main className="container">
         <Routes>
           {/* Public routes */}
-          <Route path="/" element={<Listings viewMode={viewMode} />} />
+          <Route path="/" element={<Listings viewMode={viewMode} user={user} />} />
           <Route
             path="/properties/:id"
             element={
