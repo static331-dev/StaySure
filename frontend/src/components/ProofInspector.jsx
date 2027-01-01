@@ -7,6 +7,40 @@ const ROOM_NAMES = {
   living_room: 'Living Room',
 };
 
+// Shows a long hash as 0xf9a611…43b3. Click it to expand; Copy copies the full value.
+function ShortHash({ value }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  if (!value) return <span className="mono">N/A</span>;
+  const text = String(value);
+  const short = text.length > 20 ? `${text.slice(0, 10)}…${text.slice(-6)}` : text;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard not available: ignore */
+    }
+  };
+
+  return (
+    <span className="mono" style={{ wordBreak: 'break-all' }}>
+      <span
+        title="Click to show or hide the full value"
+        style={{ cursor: 'pointer' }}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? text : short}
+      </span>{' '}
+      <button type="button" className="btn btn-secondary btn-sm" onClick={copy}>
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </span>
+  );
+}
+
 export default function ProofInspector({
   records = [],
   viewMode = 'traveler',
@@ -19,6 +53,7 @@ export default function ProofInspector({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [showTech, setShowTech] = useState(false);
 
   const runVerify = async (idxToCheck = selectedIndex) => {
     setLoading(true);
@@ -161,21 +196,19 @@ export default function ProofInspector({
             </div>
           )}
 
-          {onSwitchToDev && (
-            <div style={{ marginTop: 12 }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={onSwitchToDev}
-              >
-                Inspect Cryptographic Proofs (Developer Mode)
-              </button>
-            </div>
-          )}
+          <div style={{ marginTop: 12 }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShowTech(!showTech)}
+            >
+              {showTech ? 'Hide technical details' : 'Technical details'}
+            </button>
+          </div>
         </div>
       )}
 
-      {result && viewMode === 'developer' && (
+      {result && (viewMode === 'developer' || showTech) && (
         <div className={`certificate-box ${boxClass}`}>
           <div className="flex-between" style={{ marginBottom: 10 }}>
             <div className="flex-gap">
@@ -188,18 +221,18 @@ export default function ProofInspector({
           <div className="grid-2" style={{ marginTop: 10, gap: 12 }}>
             <div>
               <div className="muted">On-Chain Merkle Root (PropertyRegistry.sol)</div>
-              <div className="mono">{result.onchainRoot || 'N/A'}</div>
+              <ShortHash value={result.onchainRoot} />
             </div>
             <div>
               <div className="muted">Recomputed Merkle Root (Current Disk Files)</div>
-              <div className="mono">{result.recomputedRoot || 'N/A (Missing files)'}</div>
+              <ShortHash value={result.recomputedRoot} />
             </div>
           </div>
 
           <div className="grid-3" style={{ marginTop: 10, gap: 12 }}>
             <div>
               <div className="muted">Tx Hash</div>
-              <div className="mono">{result.txHash}</div>
+              <ShortHash value={result.txHash} />
             </div>
             <div>
               <div className="muted">Block Number</div>
@@ -246,20 +279,29 @@ export default function ProofInspector({
                           />
                         </td>
                         <td className="mono">
-                          <div>Recorded: {p.storedSha256}</div>
+                          <div>
+                            Recorded: <ShortHash value={p.storedSha256} />
+                          </div>
                           <div
                             style={{
                               color: p.shaMatch ? 'inherit' : '#b91c1c',
                               fontWeight: p.shaMatch ? 400 : 700,
                             }}
                           >
-                            Current:&nbsp;&nbsp;{p.recomputedSha256}
+                            Current: <ShortHash value={p.recomputedSha256} />
                           </div>
                         </td>
                         <td className="mono">
-                          <div>Leaf: {p.leaf}</div>
                           <div>
-                            Proof ({p.proofLength}): {JSON.stringify(p.proof)}
+                            Leaf: <ShortHash value={p.leaf} />
+                          </div>
+                          <div>
+                            Proof ({p.proofLength}):{' '}
+                            {(p.proof || []).map((h, i) => (
+                              <div key={i}>
+                                <ShortHash value={h} />
+                              </div>
+                            ))}
                           </div>
                         </td>
                       </tr>
